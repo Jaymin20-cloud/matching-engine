@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build g++
+
+      - name: Configure Release
+        run: cmake --preset release
+
+      - name: Build
+        run: cmake --build --preset release -j$(nproc)
+
+      - name: Run tests
+        run: ./build/release/tests/matching_engine_tests
+
+      - name: Run benchmarks (smoke)
+        run: ./build/release/benchmarks/matching_engine_benchmarks --benchmark_filter=BM_MemoryPoolAllocate --benchmark_min_time=0.1s

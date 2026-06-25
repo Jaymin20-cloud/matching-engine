@@ -246,3 +246,46 @@ TEST_CASE("Duplicate order id rejected", "[matching]") {
   }
   REQUIRE(dup);
 }
+
+TEST_CASE("PostOnly rejects when order would cross spread", "[matching]") {
+  EngineHarness h;
+  h.start();
+
+  h.send(make_incoming(1, Side::Sell, OrderType::Limit, 10000, 5, 1));
+  std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  h.drain();
+
+  h.send(make_incoming(2, Side::Buy, OrderType::PostOnly, 10000, 5, 2));
+  std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  h.stop();
+  h.drain();
+
+  bool would_cross = false;
+  for (const auto& e : h.events) {
+    if (std::holds_alternative<OrderRejectedEvent>(e)) {
+      const auto& r = std::get<OrderRejectedEvent>(e);
+      if (r.reason == RejectReason::WouldCross) {
+        would_cross = true;
+      }
+    }
+  }
+  REQUIRE(would_cross);
+  REQUIRE(h.engine.book().best_ask() == 10000);
+}
+
+TEST_CASE("PostOnly rests when price does not cross", "[matching]") {
+  EngineHarness h;
+  h.start();
+
+  h.send(make_incoming(1, Side::Sell, OrderType::Limit, 10000, 5, 1));
+  std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  h.drain();
+
+  h.send(make_incoming(2, Side::Buy, OrderType::PostOnly, 9900, 5, 2));
+  std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  h.stop();
+  h.drain();
+
+  REQUIRE(h.engine.book().best_bid() == 9900);
+  REQUIRE(h.engine.book().best_ask() == 10000);
+}

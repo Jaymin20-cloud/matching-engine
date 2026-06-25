@@ -13,7 +13,7 @@ using Quantity = uint64_t;
 enum class Side : uint32_t { Buy, Sell };
 
 /// Order type determines matching behavior.
-enum class OrderType : uint32_t { Limit, Market, IOC, FOK };
+enum class OrderType : uint32_t { Limit, Market, IOC, FOK, PostOnly };
 
 /// Lifecycle status of an order.
 enum class OrderStatus : uint32_t { New, PartiallyFilled, Filled, Cancelled, Rejected };

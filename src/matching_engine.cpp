@@ -71,7 +71,7 @@ bool MatchingEngine::validate_order(const Order& order, uint64_t ts) {
     reject_order(order.id, RejectReason::InvalidQuantity, ts);
     return false;
   }
-  if (order.type == OrderType::Limit && order.price <= 0) {
+  if ((order.type == OrderType::Limit || order.type == OrderType::PostOnly) && order.price <= 0) {
     reject_order(order.id, RejectReason::InvalidPrice, ts);
     return false;
   }
@@ -139,6 +139,20 @@ bool MatchingEngine::can_fully_fill(const Order& order) const {
 void MatchingEngine::match_order(Order* incoming) {
   const uint64_t ts = now_ns();
 
+  if (incoming->type == OrderType::PostOnly) {
+    const bool would_cross =
+        (incoming->side == Side::Buy && book_.best_ask() > 0 &&
+         incoming->price >= book_.best_ask()) ||
+        (incoming->side == Side::Sell && book_.best_bid() > 0 &&
+         incoming->price <= book_.best_bid());
+    if (would_cross) {
+      incoming->status = OrderStatus::Rejected;
+      reject_order(incoming->id, RejectReason::WouldCross, ts);
+      pool_.deallocate(incoming);
+      return;
+    }
+  }
+
   if (incoming->type == OrderType::FOK && !can_fully_fill(*incoming)) {
     incoming->status = OrderStatus::Rejected;
     reject_order(incoming->id, RejectReason::InsufficientLiquidity, ts);
@@ -168,7 +182,8 @@ void MatchingEngine::match_order(Order* incoming) {
       if (resting == nullptr) {
         break;
       }
-      if (incoming->type == OrderType::Limit && resting->price > incoming->price) {
+      if ((incoming->type == OrderType::Limit || incoming->type == OrderType::PostOnly) &&
+          resting->price > incoming->price) {
         break;
       }
     } else {
@@ -176,7 +191,8 @@ void MatchingEngine::match_order(Order* incoming) {
       if (resting == nullptr) {
         break;
       }
-      if (incoming->type == OrderType::Limit && resting->price < incoming->price) {
+      if ((incoming->type == OrderType::Limit || incoming->type == OrderType::PostOnly) &&
+          resting->price < incoming->price) {
         break;
       }
     }
@@ -204,7 +220,7 @@ void MatchingEngine::match_order(Order* incoming) {
     return;
   }
 
-  if (incoming->type == OrderType::Limit) {
+  if (incoming->type == OrderType::Limit || incoming->type == OrderType::PostOnly) {
     book_.add_order(incoming);
     return;
   }

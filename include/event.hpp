@@ -18,6 +18,7 @@ enum class RejectReason : uint8_t {
   NoLiquidity,
   InsufficientLiquidity,
   SelfTrade,
+  WouldCross,
 };
 
 /// Trade execution between two orders.
