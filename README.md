@@ -162,3 +162,7 @@ sample $! 3 -file profiling/sample.txt
 ## CI
 
 GitHub Actions builds and runs tests on every push to `main` (Ubuntu, GCC, Release preset). See `.github/workflows/ci.yml`.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
