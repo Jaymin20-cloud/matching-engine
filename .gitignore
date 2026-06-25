@@ -1,0 +1,11 @@
+build/
+.cache/
+compile_commands.json
+*.o
+*.a
+*.d
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
