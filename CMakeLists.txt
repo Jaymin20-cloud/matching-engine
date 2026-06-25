@@ -57,6 +57,10 @@ target_include_directories(matching_engine_lib PUBLIC
 
 target_link_libraries(matching_engine_lib PUBLIC spdlog::spdlog)
 
+if(NOT APPLE)
+  target_link_libraries(matching_engine_lib PUBLIC atomic)
+endif()
+
 target_compile_options(matching_engine_lib PRIVATE
   -Wall -Wextra -Wpedantic -Werror
 )
