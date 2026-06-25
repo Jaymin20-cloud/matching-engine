@@ -67,7 +67,7 @@ class SPSCQueue {
 
   alignas(64) std::atomic<std::size_t> head_;
   alignas(64) std::atomic<std::size_t> tail_;
-  T buffer_[Capacity];
+  alignas(64) T buffer_[Capacity];
 };
 
 }  // namespace matching

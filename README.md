@@ -39,7 +39,7 @@ A production-oriented C++20 central limit order matching engine with lock-free i
 
 ## Build
 
-Requires CMake 3.25+, a C++20 compiler, and Ninja (recommended).
+Requires CMake 3.25+, a C++20 compiler, and Ninja (recommended). Third-party dependencies (Catch2, Google Benchmark, spdlog) are fetched automatically at configure time via CMake `FetchContent` — no vcpkg or system package installs required.
 
 ```bash
 cmake --preset release
@@ -118,10 +118,10 @@ Added after profiling showed the full limit-order insert path is dominated by bo
 | Benchmark | Throughput | Notes |
 |-----------|------------|-------|
 | Limit order insert (1M, end-to-end) | **7.5k orders/sec** | Full path: queue → match → book → events |
-| Matching throughput (100k aggressive) | **16.8M orders/sec** | Pre-filled book, input queue only |
-| SPSC queue raw push/pop | **24.0M ops/sec** | 10M items, producer + consumer |
-| Memory pool alloc/dealloc (65k cycle) | **0.90 µs/op** | 65,536 `Order` objects per iteration |
-| `new`/`delete` baseline (65k cycle) | **1.42 µs/op** | **1.58× slower** than pool |
+| Matching throughput (100k aggressive) | **14.5M orders/sec** | Pre-filled book, input queue only |
+| SPSC queue raw push/pop | **19.5M ops/sec** | 10M items, producer + consumer |
+| Memory pool alloc/dealloc (65k cycle) | **0.91 µs/op** | 65,536 `Order` objects per iteration |
+| `new`/`delete` baseline (65k cycle) | **1.44 µs/op** | **1.58× slower** than pool |
 
 ### End-to-end matching latency (`latency_probe`, 10k trade pairs)
 
@@ -131,7 +131,7 @@ Added after profiling showed the full limit-order insert path is dominated by bo
 | p95 | **999 ns** |
 | p99 | **999 ns** |
 | p999 | **999 ns** |
-| max | **5.2 ms** (queue backlog outlier) |
+| max | **2.7 ms** (queue backlog outlier) |
 
 ```bash
 ./build/release/latency_probe
@@ -143,7 +143,7 @@ Sub-microsecond percentiles cluster at the histogram's 999 ns bucket boundary; t
 
 See [docs/profiling.md](docs/profiling.md) for methodology and findings.
 
-**Summary:** `sample` during `BM_MemoryPoolAllocate` confirmed hot paths stay inside the pool free list (no hidden heap traffic). The 300× gap between SPSC throughput (24M/s) and full limit inserts (7.5k/s) pointed to `std::map` book operations as the bottleneck — not the lock-free queue. That motivated the `PostOnly` addition.
+**Summary:** `sample` during `BM_MemoryPoolAllocate` confirmed hot paths stay inside the pool free list (no hidden heap traffic). The ~2,600× gap between SPSC throughput (19.5M/s) and full limit inserts (7.5k/s) pointed to `std::map` book operations as the bottleneck — not the lock-free queue. That motivated the `PostOnly` addition.
 
 ```bash
 # Reproduce locally (macOS)
@@ -154,7 +154,7 @@ sample $! 3 -file profiling/sample.txt
 
 ## What I learned
 
-- **The queue is rarely the bottleneck.** Profiling showed SPSC at ~24M ops/sec while end-to-end limit inserts were ~7.5k/sec. The gap is `std::map` price-level maintenance, event emission, and duplicate-ID tracking — not inter-thread transport.
+- **The queue is rarely the bottleneck.** Profiling showed SPSC at ~19.5M ops/sec while end-to-end limit inserts were ~7.5k/sec. The gap is `std::map` price-level maintenance, event emission, and duplicate-ID tracking — not inter-thread transport.
 - **Pool allocators earn their keep on the matching thread.** Lock-free `MemoryPool` was **1.58× faster** than `new`/`delete` for 64-byte `Order` objects at 65k cycles, with zero post-init heap traffic — critical for keeping the matcher off the global allocator.
 - **Histogram bucket design matters.** Sub-microsecond latencies collapsed into the 999 ns bucket, hiding p50/p99 spread. A finer sub-100 ns histogram (or HdrHistogram) would be the next instrumentation upgrade.
 - **Exchange features map to measurable design choices.** Adding `PostOnly` after seeing cross-spread rejects in production-style flows gave a concrete example of profiling → design change → test coverage (`test_matching.cpp`).
